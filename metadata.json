@@ -1,0 +1,6 @@
+{
+  "name": "CyberShield AI",
+  "description": "Interactive cybersecurity awareness and digital safety platform covering online communication security, UPI payment safety, India's 1930 cybercrime helpline, interactive labs, quizzes, and an AI learning assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

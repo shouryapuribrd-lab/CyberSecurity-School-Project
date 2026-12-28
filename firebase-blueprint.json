@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner progress, preferences, score, and unlocked badges for a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Learner display name (1..80 chars)." },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"], "description": "Selected UI language." },
+        "darkModeEnabled": { "type": "boolean", "description": "Whether dark theme is active." },
+        "totalScore": { "type": "integer", "description": "Cumulative cyber safety learning points." },
+        "completedModuleIds": { "type": "array", "description": "IDs of completed learning modules (max 20)." },
+        "completedLabIds": { "type": "array", "description": "IDs of completed interactive labs (max 20)." },
+        "unlockedBadgeIds": { "type": "array", "description": "IDs of unlocked achievement badges (max 20)." },
+        "quizCount": { "type": "integer", "description": "Total completed quiz attempts." },
+        "bestQuizPercent": { "type": "integer", "description": "Highest quiz percentage achieved (0..100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredLanguage",
+        "darkModeEnabled",
+        "totalScore",
+        "completedModuleIds",
+        "completedLabIds",
+        "unlockedBadgeIds",
+        "quizCount",
+        "bestQuizPercent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Recorded Cybersecurity Challenge Arena attempt.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "level": { "type": "string", "enum": ["beginner", "intermediate", "advanced"], "description": "Difficulty level." },
+        "score": { "type": "integer", "description": "Correct answer count." },
+        "totalQuestions": { "type": "integer", "description": "Total questions in attempt." },
+        "percentage": { "type": "integer", "description": "Score percentage (0..100)." },
+        "durationSec": { "type": "integer", "description": "Elapsed seconds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "level", "score", "totalQuestions", "percentage", "durationSec", "createdAt"]
+    },
+    "LearningActivity": {
+      "title": "LearningActivity",
+      "description": "Recent educational activity timeline item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short activity summary (1..120 chars)." },
+        "category": { "type": "string", "enum": ["module", "lab", "quiz", "emergency", "badge"], "description": "Activity type." },
+        "scoreDelta": { "type": "integer", "description": "Points awarded (0..500)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "category", "scoreDelta", "createdAt"]
+    },
+    "FeedbackSubmission": {
+      "title": "FeedbackSubmission",
+      "description": "User feedback or academic project evaluation note.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "category": { "type": "string", "enum": ["bug", "suggestion", "content", "general"], "description": "Feedback category." },
+        "subject": { "type": "string", "description": "Short subject line (3..100 chars)." },
+        "message": { "type": "string", "description": "Feedback body (5..1000 chars)." },
+        "rating": { "type": "integer", "description": "Rating from 1 to 5." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "category", "subject", "message", "rating", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "User-owned learner profile, preferences, and cumulative score."
+    },
+    "/users/{userId}/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "QuizAttempt" },
+      "description": "User-owned quiz history records."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "LearningActivity" },
+      "description": "User-owned recent learning activity entries."
+    },
+    "/users/{userId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "FeedbackSubmission" },
+      "description": "User-owned feedback submissions."
+    }
+  }
+}

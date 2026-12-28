@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list &&
+             listVal.size() <= maxLen &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredLanguage in ['en', 'hi'] &&
+             data.darkModeEnabled is bool &&
+             data.totalScore is int && data.totalScore >= 0 && data.totalScore <= 100000 &&
+             isValidStringList(data.completedModuleIds, 20) &&
+             isValidStringList(data.completedLabIds, 20) &&
+             isValidStringList(data.unlockedBadgeIds, 20) &&
+             data.quizCount is int && data.quizCount >= 0 && data.quizCount <= 10000 &&
+             data.bestQuizPercent is int && data.bestQuizPercent >= 0 && data.bestQuizPercent <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizAttempt(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.level in ['beginner', 'intermediate', 'advanced'] &&
+             data.score is int && data.score >= 0 && data.score <= 50 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+             data.score <= data.totalQuestions &&
+             data.percentage is int && data.percentage >= 0 && data.percentage <= 100 &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 7200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidLearningActivity(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in ['module', 'lab', 'quiz', 'emergency', 'badge'] &&
+             data.scoreDelta is int && data.scoreDelta >= 0 && data.scoreDelta <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidFeedback(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.category in ['bug', 'suggestion', 'content', 'general'] &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 100 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredLanguage', 'darkModeEnabled',
+                         'totalScore', 'completedModuleIds', 'completedLabIds',
+                         'unlockedBadgeIds', 'quizCount', 'bestQuizPercent',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'preferredLanguage', 'darkModeEnabled',
+                         'totalScore', 'completedModuleIds', 'completedLabIds',
+                         'unlockedBadgeIds', 'quizCount', 'bestQuizPercent',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'preferredLanguage', 'darkModeEnabled',
+                         'totalScore', 'completedModuleIds', 'completedLabIds',
+                         'unlockedBadgeIds', 'quizCount', 'bestQuizPercent',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /quiz_attempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'level', 'score', 'totalQuestions',
+                           'percentage', 'durationSec', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'level', 'score', 'totalQuestions',
+                           'percentage', 'durationSec', 'createdAt'
+                         ]) &&
+                         isValidQuizAttempt(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /activities/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(activityId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'category', 'scoreDelta', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'category', 'scoreDelta', 'createdAt'
+                         ]) &&
+                         isValidLearningActivity(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+
+      match /feedback/{feedbackId} {
+        allow get: if isOwner(userId) && isValidId(feedbackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(feedbackId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'category', 'subject', 'message', 'rating', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'category', 'subject', 'message', 'rating', 'createdAt'
+                         ]) &&
+                         isValidFeedback(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(feedbackId);
+      }
+    }
+  }
+}
